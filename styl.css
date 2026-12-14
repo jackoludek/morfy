@@ -31,17 +31,10 @@ body {
 @media (pointer: coarse) { .podpowiedz { min-height: 48px; } }
 .podpowiedz.blad { color: var(--wz-blad); }
 
-/* Postać 3D z klocków: każda część to bryła z sześciu ścian. Ruch tylko na żądanie (obrót palcem albo kółkiem). */
-.scena { display: grid; place-items: center; perspective: 1400px; overflow: hidden; cursor: grab; }
+/* Postać 3D rysuje app.js na jednym płótnie. Ruch tylko na żądanie (obrót palcem albo kółkiem). */
+.scena { overflow: hidden; cursor: grab; }
+.postac { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .scena:active { cursor: grabbing; }
-.postac { position: relative; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-12deg) rotateY(var(--obrot, -28deg)); }
-.postac.plynnie { transition: transform 450ms cubic-bezier(0.2, 0, 0, 1); }
-.bryla { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
-.sciana { position: absolute; display: block; background: var(--cialo); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.s-B { filter: brightness(0.9); }
-.s-L, .s-R { filter: brightness(0.82); }
-.s-U { filter: brightness(1.06); }
-.s-D { filter: brightness(0.7); }
 .obroc { position: absolute; top: 16px; right: 16px; }
 
 /* Wąski ekran (telefon): karty jedna pod drugą, strona się przewija, rama i postać mają stałą wysokość. */

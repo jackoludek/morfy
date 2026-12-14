@@ -21,7 +21,7 @@
 <p class="tylko-czytnik" id="ogloszenia" aria-live="polite"></p>
 <main class="wz-siatka ekran">
   <section class="wz-karta karta karta-rysunek" aria-label="Twój rysunek">
-    <div class="wz-rzad strony" id="strony" data-przestaw="strony" aria-label="Która strona postaci">
+    <div class="wz-rzad strony" id="strony" aria-label="Która strona postaci">
       <button class="wz-przycisk" type="button" id="strona-przod" data-id="przod" aria-pressed="true"><span class="t">Przód</span></button>
       <button class="wz-przycisk" type="button" id="strona-tyl" data-id="tyl" aria-pressed="false"><span class="t">Tył</span></button>
     </div>
@@ -33,7 +33,7 @@
   </section>
   <section class="wz-karta karta karta-podglad" aria-label="Twoja postać w Robloxie">
     <div class="scena" id="scena" role="img" aria-label="Postać w Robloxie. Przesuń palcem w bok, żeby ją obrócić.">
-      <div class="postac" id="postac"></div>
+      <canvas class="postac" id="postac" aria-hidden="true"></canvas>
     </div>
     <button class="wz-przycisk wz-kolko obroc" type="button" id="obroc" aria-label="Obróć postać" data-dymek="Obróć postać"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M12.6 6.2A5 5 0 1 0 13 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13 2.8v3.6H9.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <p class="podpowiedz">Głowę i włosy wybierasz w Robloxie.</p>
@@ -45,7 +45,7 @@
   </div>
 </main>
 <input type="file" id="plik" accept="image/*" hidden>
-<div class="wz-arkusz wz-plywa arkusz-roblox" id="arkusz" role="dialog" aria-label="Do Robloxa" data-ruchomy data-zamykany hidden>
+<div class="wz-arkusz wz-plywa arkusz-roblox" id="arkusz" role="dialog" aria-modal="true" aria-label="Do Robloxa" data-ruchomy data-zamykany hidden>
   <div class="gora">
     <button class="wz-przycisk wz-kolko" type="button" data-zamknij aria-label="Zamknij" data-dymek="Zamknij"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
@@ -56,7 +56,8 @@
     </div>
     <ol class="kroki">
       <li>Zapisz oba obrazki w Zdjęciach.</li>
-      <li>Na stronie twórców Robloxa wgraj „koszula” jako koszulę, a „spodnie” jako spodnie.</li>
+      <li>Na stronie twórców zaloguj się jak w grze. Wybierz Avatar Items, potem Classics i Upload Asset.</li>
+      <li>Wgraj „koszula” jako Shirt, a „spodnie” jako Pants.</li>
       <li>Załóż je w swoim awatarze.</li>
     </ol>
     <p class="drugi">Roblox najpierw ogląda każdy obrazek, zwykle kilka minut. Jedno wgranie kosztuje 80 Robux.</p>

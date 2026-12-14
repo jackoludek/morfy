@@ -130,7 +130,9 @@
     const za = gest ? Math.max(0, ostatnio + 120 - performance.now()) : 0;
     czeka = setTimeout(() => requestAnimationFrame(() => { czeka = 0; ostatnio = performance.now(); przeliczTeraz(); }), za);
   }
-  // ---------- postać 3D z klocków (1 kloc = u px) ----------
+  // ---------- postać 3D: rzut prostokątny na jednym płótnie (1 kloc = u px) ----------
+  // Ściana bryły w rzucie prostokątnym to równoległobok, więc jej obrazek kładzie się dokładnie przez setTransform.
+  // Widać tylko ściany zwrócone do patrzącego, bryły maluje się od najdalszej. Wynik nie zależy od 3D przeglądarki.
   // Z przodu prawa ręka i noga postaci stoją po lewej stronie ekranu, jak u człowieka, który na nas patrzy.
   const CZESCI = [
     { w: 1.2, h: 1.2, d: 1.2, x: 0, y: -2.1, pola: null },
@@ -141,54 +143,69 @@
     { w: 1, h: 2, d: 1, x: 0.5, y: 1.5, z: 'spodnie', pola: S.POLA.lewa }
   ];
   const SCIANY = ['F', 'B', 'L', 'R', 'U', 'D'];
-  function zbudujPostac() {
-    postac.textContent = '';
-    for (const c of CZESCI) {
-      c.el = document.createElement('div'); c.el.className = 'bryla';
-      for (const s of SCIANY) {
-        const pole = c.pola && c.pola[s], cv = document.createElement('canvas');
-        cv.className = 'sciana s-' + s; cv.width = pole ? pole[2] : 64; cv.height = pole ? pole[3] : 64;
-        c[s] = cv; c.el.appendChild(cv);
-      }
-      postac.appendChild(c.el);
-    }
-    rysujTwarz(); ulozPostac();
-  }
+  const SWIATLO = { F: 1, B: 0.9, L: 0.82, R: 0.82, U: 1.06, D: 0.7 };
+  const NACHYLENIE = -12 * Math.PI / 180;
+  const twarz = nowePlotno(64, 64);
+  let rzut = { u: 1, sx: 0, sy: 0 }, animacja = 0, rysuje = 0;
   function rysujTwarz() {
-    const cv = CZESCI[0].F, g = cv.getContext('2d');
+    const g = twarz.getContext('2d');
     g.clearRect(0, 0, 64, 64); g.fillStyle = barwa('--twarz'); g.strokeStyle = g.fillStyle;
     g.beginPath(); g.ellipse(22, 26, 3.5, 5, 0, 0, Math.PI * 2); g.ellipse(42, 26, 3.5, 5, 0, 0, Math.PI * 2); g.fill();
     g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(32, 36, 11, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+    rysujPostac();
   }
-  function ulozPostac() {
-    const r = scena.getBoundingClientRect();
-    const u = Math.max(8, Math.min(r.width / 4.8, r.height / 6));
-    const ust = (cv, w, h, t) => Object.assign(cv.style, { width: w + 'px', height: h + 'px', left: -w / 2 + 'px', top: -h / 2 + 'px', transform: t });
-    for (const c of CZESCI) {
-      const w = c.w * u, h = c.h * u, d = c.d * u;
-      c.el.style.transform = `translate3d(${c.x * u}px, ${c.y * u}px, 0)`;
-      ust(c.F, w, h, `translateZ(${d / 2}px)`);
-      ust(c.B, w, h, `rotateY(180deg) translateZ(${d / 2}px)`);
-      ust(c.R, d, h, `rotateY(-90deg) translateZ(${w / 2}px)`);
-      ust(c.L, d, h, `rotateY(90deg) translateZ(${w / 2}px)`);
-      ust(c.U, w, d, `rotateX(90deg) translateZ(${h / 2}px)`);
-      ust(c.D, w, d, `rotateX(-90deg) translateZ(${h / 2}px)`);
-    }
-    ustawObrot();
+  // Rogi ścian: lewy górny, prawy górny i lewy dolny, tak jak ścianę widać z zewnątrz (te same strony co w szablonie Robloxa).
+  function rogi(w, h, d) {
+    const a = w / 2, b = h / 2, c = d / 2;
+    return {
+      F: [[-a, -b, c], [a, -b, c], [-a, b, c]], B: [[a, -b, -c], [-a, -b, -c], [a, b, -c]],
+      R: [[-a, -b, -c], [-a, -b, c], [-a, b, -c]], L: [[a, -b, c], [a, -b, -c], [a, b, c]],
+      U: [[-a, -b, -c], [a, -b, -c], [-a, -b, c]], D: [[-a, b, c], [a, b, c], [-a, b, -c]]
+    };
+  }
+  function obracaj(x, y, z) {
+    const t = obrot * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cn = Math.cos(NACHYLENIE), sn = Math.sin(NACHYLENIE);
+    const x1 = x * ct + z * st, z1 = -x * st + z * ct;
+    return [x1, y * cn - z1 * sn, y * sn + z1 * cn];
   }
   function rysujPostac() {
-    for (const c of CZESCI) {
-      if (!c.pola) continue;
-      const zrodlo = c.z === 'koszula' ? koszula : spodnie;
+    const r = postac.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dpr = window.devicePixelRatio || 1, cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+    if (postac.width !== cw || postac.height !== ch) { postac.width = cw; postac.height = ch; }
+    const g = postac.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
+    const u = Math.max(8, Math.min(r.width / 4.8, r.height / 6));
+    rzut = { u, sx: r.width / 2, sy: r.height / 2 + 0.1 * u };
+    const cialo = barwa('--cialo');
+    const bryly = CZESCI.map((c) => ({ c, z: obracaj(c.x * u, c.y * u, 0)[2] })).sort((p, q) => p.z - q.z);
+    g.imageSmoothingEnabled = true;
+    for (const { c } of bryly) {
+      const r3 = rogi(c.w * u, c.h * u, c.d * u);
       for (const s of SCIANY) {
-        const cv = c[s], p = c.pola[s], g = cv.getContext('2d');
-        g.clearRect(0, 0, cv.width, cv.height);
-        if (stan.przod) g.drawImage(zrodlo, p[0], p[1], p[2], p[3], 0, 0, cv.width, cv.height);
+        const [p0, p1, p2] = r3[s].map(([x, y, z]) => obracaj(x + c.x * u, y + c.y * u, z));
+        const e1 = [p1[0] - p0[0], p1[1] - p0[1]], e2 = [p2[0] - p0[0], p2[1] - p0[1]];
+        if (e1[0] * e2[1] - e1[1] * e2[0] <= 0) continue; // ściana zwrócona tyłem
+        const pole = c.pola && c.pola[s], tw = pole ? pole[2] : 64, th = pole ? pole[3] : 64;
+        g.setTransform(dpr * e1[0] / tw, dpr * e1[1] / tw, dpr * e2[0] / th, dpr * e2[1] / th, dpr * (rzut.sx + p0[0]), dpr * (rzut.sy + p0[1]));
+        // Pół piksela obrazka zapasu na brzegach, żeby między ścianami nie prześwitywało tło.
+        g.fillStyle = cialo; g.fillRect(-0.5, -0.5, tw + 1, th + 1);
+        if (pole && stan.przod) g.drawImage(c.z === 'koszula' ? koszula : spodnie, pole[0], pole[1], tw, th, -0.5, -0.5, tw + 1, th + 1);
+        if (!pole && s === 'F') g.drawImage(twarz, 0, 0);
+        const k = SWIATLO[s];
+        if (k !== 1) { g.fillStyle = k < 1 ? `rgba(0, 0, 0, ${1 - k})` : `rgba(255, 255, 255, ${(k - 1) * 2})`; g.fillRect(-0.5, -0.5, tw + 1, th + 1); }
       }
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  function ustawObrot() { postac.style.setProperty('--obrot', obrot + 'deg'); }
-
+  function rysujPozniej() { if (!rysuje) rysuje = requestAnimationFrame(() => { rysuje = 0; rysujPostac(); }); }
+  // Obrót o pół koła w 450 ms; krzywa zbliżona do cubic-bezier(0.2, 0, 0, 1) z Wzornika.
+  function obrocDo(cel) {
+    cancelAnimationFrame(animacja);
+    const od = obrot, t0 = performance.now();
+    const krok = (t) => { const x = Math.min(1, (t - t0) / 450); obrot = od + (cel - od) * (1 - Math.pow(1 - x, 4)); rysujPostac(); if (x < 1) animacja = requestAnimationFrame(krok); };
+    animacja = requestAnimationFrame(krok);
+  }
   // ---------- gesty w ramie: jeden palec przesuwa, dwa powiększają ----------
   const palce = new Map();
   function punkt(x, y) { const r = ramaEl.getBoundingClientRect(); return { x: (x - r.left - uklad.ox) / uklad.k, y: (y - r.top - uklad.oy) / uklad.k }; }
@@ -253,15 +270,16 @@
     const przed = zrzut(); st.u = u; operacja(przed, zrzut()); poZmianie();
   });
 
-  // ---------- obrót postaci ----------
+  // ---------- obrót postaci palcem albo kółkiem ----------
   scena.addEventListener('pointerdown', (e) => {
-    const x0 = e.clientX, o0 = obrot; scena.setPointerCapture(e.pointerId); postac.classList.remove('plynnie');
-    const ruch = (ev) => { if (ev.pointerId === e.pointerId) { obrot = o0 + (ev.clientX - x0) * 0.6; ustawObrot(); } };
+    if (e.target.closest('button')) return;
+    cancelAnimationFrame(animacja);
+    const x0 = e.clientX, o0 = obrot; scena.setPointerCapture(e.pointerId);
+    const ruch = (ev) => { if (ev.pointerId === e.pointerId) { obrot = o0 + (ev.clientX - x0) * 0.6; rysujPozniej(); } };
     const kon = (ev) => { if (ev.pointerId !== e.pointerId) return; scena.removeEventListener('pointermove', ruch); scena.removeEventListener('pointerup', kon); scena.removeEventListener('pointercancel', kon); };
     scena.addEventListener('pointermove', ruch); scena.addEventListener('pointerup', kon); scena.addEventListener('pointercancel', kon);
   });
-  $('obroc').addEventListener('click', () => { postac.classList.add('plynnie'); obrot += 180; ustawObrot(); });
-
+  $('obroc').addEventListener('click', () => obrocDo(obrot + 180));
   // ---------- przyciski i podpowiedź ----------
   let bladDo = 0;
   function blad(t) { const p = $('podpowiedz'); clearTimeout(bladDo); p.textContent = t; p.classList.add('blad'); bladDo = setTimeout(() => { p.classList.remove('blad'); odswiez(); }, 6000); }
@@ -300,7 +318,7 @@
   $('kartka').addEventListener('click', () => kartka());
   $('zapisz').addEventListener('click', () => { if (pliki) udostepnij(pliki); });
   $('strona-tworcow').addEventListener('click', () => window.open('https://create.roblox.com/dashboard/creations', '_blank', 'noopener'));
-  $('arkusz').addEventListener('wz-zamknij', () => odswiez());
+  $('arkusz').addEventListener('wz-zamknij', () => { const m = document.querySelector('main'); m.inert = false; delete m.dataset.miernikWyjatek; odswiez(); });
   // ---------- Do Robloxa: dwa obrazki 585 × 559 px i trzy kroki ----------
   async function doRobloxa() {
     if (!stan.przod) { blad('Najpierw wybierz rysunek.'); return; }
@@ -311,12 +329,26 @@
       const img = $(id); if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
       img.dataset.url = URL.createObjectURL(b); img.src = img.dataset.url;
     }
+    await Promise.all(['podglad-koszula', 'podglad-spodnie'].map((id) => $(id).decode().catch(() => {})));
     const a = $('arkusz'); a._wroc = $('do-robloxa'); a.hidden = false;
+    // Okno dialogowe: strona pod nim nieaktywna (także dla Miernika, bo jest zasłonięta), okno w całych pikselach.
+    const m = document.querySelector('main'); m.inert = true; m.dataset.miernikWyjatek = 'zasłonięte oknem Do Robloxa';
+    wyrownajArkusz();
     $('do-robloxa').classList.remove('wz-pelny'); // jeden niebieski przycisk na ekranie: teraz Zapisz w Zdjęciach
     $('zapisz').focus();
   }
-  async function udostepnij(lista) {
-    if (navigator.canShare && navigator.canShare({ files: lista })) {
+  // Okno stoi na środku siatki, a przy szerokości 1133 px kolumny i wysokość treści są ułamkowe. Krawędzie zaokrąglone do pikseli
+  // (najwyżej 0,5 px od linii siatki) dają krzyżyk i napisy w całych pikselach. Bez przejścia, żeby okno nie płynęło na miejsce.
+  function wyrownajArkusz() {
+    const a = $('arkusz'); if (a.hidden) return;
+    a.style.transition = 'none';
+    for (const w of ['inset', 'margin', 'left', 'top', 'width', 'height', 'translate']) a.style[w] = '';
+    delete a.dataset.dx; delete a.dataset.dy;
+    const r = a.getBoundingClientRect(), L = Math.round(r.left), R = Math.round(r.right), H = Math.ceil(r.height);
+    Object.assign(a.style, { inset: 'auto', margin: '0', left: L + 'px', width: (R - L) + 'px', height: H + 'px', top: Math.round((innerHeight - H) / 2) + 'px' });
+    void a.offsetWidth; a.style.transition = '';
+  }  addEventListener('resize', () => requestAnimationFrame(wyrownajArkusz));
+  async function udostepnij(lista) {    if (navigator.canShare && navigator.canShare({ files: lista })) {
       try { await navigator.share({ files: lista }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
@@ -328,13 +360,18 @@
   }
   // Kartka do rysowania: białe pola części ciała na jasnoszarym tle, 1024 × 1280 px. Obie barwy apka uznaje za tło,
   // więc niezamalowane miejsca znikają same, a w Robloxie widać tam kolor skóry.
-  async function kartka() {
+  // Plik kartki powstaje przy starcie: Safari otwiera okno udostępniania tylko zaraz po stuknięciu, bez czekania na obrazek.
+  let plikKartki = null;
+  async function przygotujKartke() {
     const K = 4, c = nowePlotno(W * K, H * K), g = c.getContext('2d');
     g.fillStyle = '#e8e8ed'; g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#ffffff';
     for (const [x, y, w, h] of [...KRATKI, S.GLOWA]) g.fillRect(x * K + 3, y * K + 3, w * K - 6, h * K - 6);
-    const b = await blobZ(c);
-    udostepnij([new File([b], 'kartka do rysowania.png', { type: 'image/png' })]);
+    plikKartki = new File([await blobZ(c)], 'kartka do rysowania.png', { type: 'image/png' });
+  }
+  async function kartka() {
+    if (!plikKartki) await przygotujKartke();
+    udostepnij([plikKartki]);
   }
 
   // ---------- pamięć: rysunki zostają po zamknięciu apki ----------
@@ -352,7 +389,8 @@
     try {
       for (const n of ['przod', 'tyl']) { const st = stan[n]; if (st && !st.blob) st.blob = await blobZ(st.obraz); }
       const wpis = { strona: stan.strona };
-      for (const n of ['przod', 'tyl']) wpis[n] = stan[n] && { blob: stan[n].blob, u: stan[n].u };
+      // Same bajty, nie Blob: WebKit w sesji bez dysku (jak tryb prywatny Safari) odmawia zapisu Blob do IndexedDB.
+      for (const n of ['przod', 'tyl']) wpis[n] = stan[n] && { bajty: await stan[n].blob.arrayBuffer(), u: stan[n].u };
       const db = await baza();
       await new Promise((ok, zle) => { const t = db.transaction(MAGAZYN, 'readwrite'); t.objectStore(MAGAZYN).put(wpis, 'teraz'); t.oncomplete = ok; t.onerror = () => zle(t.error); });
       db.close();
@@ -364,7 +402,11 @@
       const wpis = await new Promise((ok) => { const r = db.transaction(MAGAZYN).objectStore(MAGAZYN).get('teraz'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
       db.close();
       if (!wpis) return;
-      for (const n of ['przod', 'tyl']) if (wpis[n] && wpis[n].blob) stan[n] = { obraz: await zPliku(wpis[n].blob), blob: wpis[n].blob, u: wpis[n].u };
+      for (const n of ['przod', 'tyl']) {
+        const w = wpis[n]; if (!w || !(w.bajty || w.blob)) continue;
+        const blob = w.blob || new Blob([w.bajty], { type: 'image/png' });
+        stan[n] = { obraz: await zPliku(blob), blob, u: w.u };
+      }
       stan.strona = wpis.strona === 'tyl' && stan.przod ? 'tyl' : 'przod';
     } catch (_) { /* pusta apka */ }
   }
@@ -382,7 +424,7 @@
     for (const id of ids) { const c = [...p.children].find((x) => x.dataset.id === id); if (c) p.appendChild(c); }
     try { localStorage.setItem('wz-przestaw:' + p.getAttribute('data-przestaw'), JSON.stringify(ids)); } catch (_) {}
   }
-  for (const p of [$('przyciski'), $('strony')]) {
+  for (const p of [$('przyciski')]) {
     p._kolejnosc = kolejnosc(p);
     p.addEventListener('wz-przestaw', () => {
       const przed = p._kolejnosc, po = kolejnosc(p); p._kolejnosc = po;
@@ -404,14 +446,17 @@
   }
   async function start() {
     const q = new URLSearchParams(location.search);
-    zbudujPostac();
-    for (const p of [$('przyciski'), $('strony')]) { if (J().przywrocKolejnosc) J().przywrocKolejnosc(p); p._kolejnosc = kolejnosc(p); }
+    rysujTwarz();
+    przygotujKartke();
+    for (const p of [$('przyciski')]) { if (J().przywrocKolejnosc) J().przywrocKolejnosc(p); p._kolejnosc = kolejnosc(p); }
     if (q.has('proba')) await proba(q); else { await wczytajZapisane(); poZmianie(false); }
     new ResizeObserver(() => rysujRame()).observe(ramaEl);
-    new ResizeObserver(() => ulozPostac()).observe(scena);
+    new ResizeObserver(() => rysujPostac()).observe(scena);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { rysujRame(); rysujTwarz(); });
     if ('serviceWorker' in navigator && !q.has('proba') && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-    window.__morfy = { stan, koszula, spodnie, cofnij, ponow, przelicz: przeliczTeraz };
+    window.__morfy = { stan, koszula, spodnie, cofnij, ponow, przelicz: przeliczTeraz,
+      obroc: (st) => { cancelAnimationFrame(animacja); obrot = st; rysujPostac(); },
+      rzut: (x, y, z) => { const p = obracaj(x * rzut.u, y * rzut.u, z * rzut.u); return [rzut.sx + p[0], rzut.sy + p[1]]; } };
     document.documentElement.dataset.gotowe = '1';
   }
   start();
