@@ -1,6 +1,6 @@
 /* Praca bez internetu (tylko przez HTTPS albo localhost). Najpierw sieć: plik z sieci, gdy odpowie w 3,5 s, i od razu do pamięci.
  * Bez sieci albo przy wolnej sieci kopia z pamięci. Wzór: Tabliczka. */
-const WERSJA = 'morfy-7f463ec990'; // podbija opublikuj.ps1 sumą plików
+const WERSJA = 'morfy-1e0eb6a994'; // podbija opublikuj.ps1 sumą plików
 const LIMIT_MS = 3500;
 const PLIKI = ['./', 'index.html', 'jezyk.css', 'styl.css', 'szablon.js', 'jezyk.js', 'app.js',
   'manifest.webmanifest', 'ikona.svg', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png', 'ikona-maskowalna.png'];
